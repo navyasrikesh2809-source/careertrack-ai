@@ -6,6 +6,7 @@ from app.models.notification import Notification
 from app.models.practice_session import PracticeSession
 from app.models.profile import Profile
 from app.models.resume import Resume
+from app.models.security import PasswordResetToken, RevokedToken
 from app.models.user import User
 
 __all__ = [
@@ -17,6 +18,8 @@ __all__ = [
     "Notification",
     "PracticeSession",
     "Profile",
+    "PasswordResetToken",
     "Resume",
+    "RevokedToken",
     "User",
 ]

@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +15,15 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     debug: bool = False
     database_url: str | None = None
+    secret_key: SecretStr | None = None
+    access_token_expire_minutes: int = Field(default=30, gt=0)
+    frontend_url: str = "http://localhost:5173"
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from_email: str | None = None
+    smtp_use_tls: bool = True
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -40,6 +49,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    @property
+    def smtp_is_configured(self) -> bool:
+        has_username = bool(self.smtp_username)
+        has_password = bool(self.smtp_password and self.smtp_password.get_secret_value())
+        return bool(self.smtp_host and self.smtp_from_email) and has_username == has_password
 
 
 @lru_cache

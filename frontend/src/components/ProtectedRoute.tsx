@@ -1,9 +1,12 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { ErrorState, LoadingState } from './Ui'
+import { useAuth } from '../context/useAuth'
 
 export function ProtectedRoute() {
-  const { isAuthenticated } = useAuth()
+  const { user, loading, authError } = useAuth()
   const location = useLocation()
-  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (loading) return <LoadingState label="Checking your session..." />
+  if (authError) return <ErrorState title="Session check failed" description={authError} />
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   return <Outlet />
 }

@@ -76,7 +76,7 @@ Tests cover startup, root, liveness, readiness, not-found and validation respons
 
 ## Milestone 4: PostgreSQL Integration and Database Models
 
-The backend now defines nine SQLAlchemy models, database session dependency injection, Alembic migrations, and a database-aware readiness check. To start the local PostgreSQL service, copy the root `.env.example` to `.env`, change its placeholder database password, and run from the repository root:
+The backend defines nine SQLAlchemy models, database session dependency injection, Alembic migrations, and a database-aware readiness check. To start the local PostgreSQL service, copy the root `.env.example` to `.env`, change its placeholder database password, and run from the repository root:
 
 ```powershell
 docker compose up -d postgres
@@ -90,7 +90,35 @@ python -m alembic upgrade head
 python -m pytest -v
 ```
 
-The tests use SQLite in memory for reproducible model, relationship, foreign-key isolation, cascade, and connection checks. A live PostgreSQL server is required to verify PostgreSQL connectivity and apply the migration against that server. See [database schema documentation](docs/database-schema.md).
+The tests use SQLite in memory for reproducible model, relationship, foreign-key isolation, cascade, and connection checks. See [database schema documentation](docs/database-schema.md).
+
+## Milestone 5: Authentication and Security
+
+The backend supports Argon2 password hashing, signed 30-minute JWT bearer tokens, persisted logout revocation, one-time password reset tokens, per-IP authentication rate limits, and user-owned profile reads/updates. Registration creates the user's profile. The frontend stores access tokens in `sessionStorage` (cleared at the end of the browser session), attaches them to API requests, handles expired-token `401` responses, and validates forms using React Hook Form and Zod.
+
+Before starting the backend, copy `backend/.env.example` to `backend/.env` and set `SECRET_KEY` to a new random value. Generate one with:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Do not commit the generated secret. Set `DATABASE_URL` to your PostgreSQL connection. In development, when SMTP settings are empty, the forgot-password endpoint displays a clearly labeled one-time reset link in the UI. For email delivery, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and (when needed) `SMTP_USE_TLS`. Password recovery returns `503` outside development if SMTP is not configured.
+
+Run the new migration and checks from `backend`:
+
+```powershell
+python -m alembic upgrade head
+python -m pytest -v
+```
+
+Run the frontend validation tests and production type-check/build from `frontend`:
+
+```powershell
+npm test
+npm run build
+```
+
+Authentication rate limits are process-local and intended for the current single-process deployment; multi-worker deployments should use a shared rate-limit store.
 
 ## Repository Structure
 
@@ -150,8 +178,8 @@ See [architecture documentation](docs/architecture.md) for system boundaries, te
 - [x] 1. Project initialization and architecture
 - [x] 2. Frontend design and routing
 - [x] 3. FastAPI backend setup
-- [ ] 4. PostgreSQL integration and database models (models, migration, and SQLite tests implemented; live PostgreSQL verification pending)
-- [ ] 5. Authentication and security
+- [x] 4. PostgreSQL integration and database models
+- [x] 5. Authentication and security
 - [ ] 6. Job application management
 - [ ] 7. Resume management
 - [ ] 8. AI resume analyzer

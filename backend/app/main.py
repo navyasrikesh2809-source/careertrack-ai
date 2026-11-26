@@ -30,6 +30,20 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if request.url.path.startswith(f"{settings.api_v1_prefix}/auth") or request.url.path.startswith(
+        f"{settings.api_v1_prefix}/profile"
+    ):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def error_payload(code: str, message: str, fields: list[dict] | None = None) -> dict:
     payload: dict = {
         "error": {
@@ -70,6 +84,7 @@ async def http_exception_handler(
     return JSONResponse(
         status_code=exc.status_code,
         content=error_payload(code, str(exc.detail)),
+        headers=exc.headers,
     )
 
 

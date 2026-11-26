@@ -7,6 +7,7 @@ import { LandingPage } from './pages/public/LandingPage'
 import { LoginPage } from './pages/public/LoginPage'
 import { RegisterPage } from './pages/public/RegisterPage'
 import { ForgotPasswordPage } from './pages/public/ForgotPasswordPage'
+import { ResetPasswordPage } from './pages/public/ResetPasswordPage'
 import { DashboardPage } from './pages/app/DashboardPage'
 import { ApplicationsPage } from './pages/app/ApplicationsPage'
 import { ApplicationFormPage } from './pages/app/ApplicationFormPage'
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
             <Route path="forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="reset-password" element={<ResetPasswordPage />} />
           </Route>
           <Route element={<ProtectedRoute />}>
             <Route path="app" element={<AppLayout />}>

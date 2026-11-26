@@ -34,7 +34,7 @@ def db_engine():
     test_engine.dispose()
 
 
-def test_database_connection_and_nine_core_tables(db_engine) -> None:
+def test_database_connection_and_core_and_auth_tables(db_engine) -> None:
     with db_engine.connect() as connection:
         assert connection.execute(text("SELECT 1")).scalar_one() == 1
 
@@ -48,6 +48,8 @@ def test_database_connection_and_nine_core_tables(db_engine) -> None:
         "interview_questions",
         "practice_sessions",
         "notifications",
+        "password_reset_tokens",
+        "revoked_tokens",
     }
 
 
