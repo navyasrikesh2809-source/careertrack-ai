@@ -1,0 +1,1 @@
+"""CareerTrack AI backend application."""

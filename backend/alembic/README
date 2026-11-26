@@ -1,0 +1,5 @@
+CareerTrack AI database migrations are managed with Alembic.
+
+Set DATABASE_URL in backend/.env, then run `python -m alembic upgrade head`
+from the backend directory. Model metadata is imported by alembic/env.py
+to support `python -m alembic revision --autogenerate`.
