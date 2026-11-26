@@ -1,190 +1,233 @@
 # CareerTrack AI
 
-CareerTrack AI is a production-oriented job application and career management platform for job seekers. It centralizes application tracking, resume management, AI-assisted resume and job-description analysis, interview preparation, and career analytics.
+CareerTrack AI is a full-stack career management workspace for job seekers. It brings application tracking, private resume management, AI-assisted analysis, interview practice, notifications, and career analytics together in one account.
 
-## Milestone 1: Project Initialization
+> **Portfolio links:** [Deployment guide](#deployment) · [GitHub repository](https://github.com/navyasrikesh2809-source/project) · [Screenshots](#screenshots)
 
-This milestone establishes the monorepo structure and implementation architecture. Application dependencies and executable modules are intentionally not initialized until their milestones.
+## Why CareerTrack AI?
 
-## Milestone 2: Frontend Design and Routing
+Job searches scatter application details, resume versions, interview notes, and feedback across spreadsheets and documents. CareerTrack AI gives job seekers one private place to manage that information, see progress, and prepare for their next step. AI feedback is advisory and does not guarantee interviews or employment.
 
-The React and TypeScript frontend is initialized with Vite and Tailwind CSS. It includes public and protected route groups, responsive public/application layouts, mobile navigation, reusable loading/error/empty states, and route screens for the planned product modules.
+## Screenshots
 
-```powershell
-cd frontend
-npm install
-npm run dev
+Add screenshots from a deployed instance under `docs/screenshots/` when portfolio captures are available.
+
+## Features
+
+- **Authentication and profiles:** Argon2 password hashing, signed JWT sessions, logout revocation, password recovery, account settings, and profile editing.
+- **Application tracking:** Create, search, filter, sort, paginate, edit, and delete applications; interview scheduling and status changes can create notifications.
+- **Resume manager:** Upload PDF files up to 5 MB, extract text, set one primary resume, view metadata, download securely, and delete.
+- **Resume analyzer:** Get validated structured feedback on skills, experience, education, gaps, formatting, and learning areas. Reports are saved privately.
+- **Interview preparation:** Generate role- and category-specific questions, reveal suggested answers and explanations, save questions, and log practice sessions.
+- **Job-description analyzer:** Separate excerpts verified from the supplied job description from AI-generated advisory skill-gap suggestions.
+- **Dashboard:** View SQL-backed application statistics, monthly activity, status charts, upcoming interviews, and recent activity.
+- **Notifications:** View account-owned notifications, mark individual notifications read, or mark all read.
+- **Privacy by design:** Every private API query is scoped to the signed-in user; resources that belong to another account are not exposed.
+
+## Technology
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, Axios, React Hook Form, Zod, Recharts |
+| Backend | Python 3.11+, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Data | PostgreSQL, SQLite for isolated automated tests |
+| Files | Private Supabase Storage or a private local development directory |
+| AI | Configurable OpenAI-compatible provider; labeled deterministic development fallback |
+| Quality and delivery | Pytest, Vitest, React Testing Library, Playwright, Docker Compose, GitHub Actions |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser[Browser] -->|HTTPS / JSON, bearer token| Web[React + TypeScript]
+    Web -->|API requests| API[FastAPI]
+    API --> Auth[Authentication and ownership checks]
+    API --> Services[Feature services and validation]
+    Services --> DB[(PostgreSQL)]
+    Services --> Storage[Private resume storage]
+    Services --> LLM[Optional AI provider]
+    API --> Docs[OpenAPI documentation]
 ```
 
-Production build:
+The browser never connects directly to PostgreSQL, private files, SMTP, or the AI provider. The API validates requests, applies ownership rules, and keeps service credentials on the server. See [architecture details](docs/architecture.md) and the [complete ER diagram and table descriptions](docs/database-schema.md).
 
-```powershell
-cd frontend
-npm run build
+## Repository layout
+
+```text
+.
+├── backend/
+│   ├── app/                 # API routes, core config, models, schemas, services, repositories
+│   ├── alembic/             # Versioned database migrations
+│   ├── tests/               # Backend and API tests
+│   ├── Dockerfile
+│   └── requirements*.txt
+├── frontend/
+│   ├── src/                 # React pages, components, context, schemas, API clients
+│   ├── e2e/                 # Playwright product workflow
+│   ├── Dockerfile
+│   └── vercel.json
+├── docs/                    # Architecture, API, database, deployment guides
+├── .github/workflows/       # CI checks
+├── docker-compose.yml
+├── render.yaml
+└── README.md
 ```
 
-No authentication, database, or AI functionality is simulated in this milestone. Protected application routes intentionally redirect to sign-in until authentication is implemented.
+## Run locally with Docker Compose
 
-## Milestone 3: FastAPI Backend Setup
+### Prerequisites
 
-The backend provides the application shell and versioned API foundation under `/api/v1`. It is not yet connected to PostgreSQL or external services.
+- Docker Desktop with Compose
+- A random application signing key
 
-### Backend requirements
-
-- Windows 10 or 11
-- Python 3.10 or newer
-- PowerShell
-
-### Backend setup
+Copy the example environment file and edit the local-only values:
 
 ```powershell
-cd backend
-py -3.10 -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
 Copy-Item .env.example .env
+notepad .env
 ```
 
-Start the server:
-
-```powershell
-cd backend
-.venv\Scripts\Activate.ps1
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-Documentation is available at `http://127.0.0.1:8000/docs`; OpenAPI JSON is at `/openapi.json`.
-
-### Backend endpoints
-
-- `GET /` - API information
-- `GET /api/v1/health` - liveness status
-- `GET /api/v1/health/ready` - readiness and dependency status
-
-The readiness endpoint returns `503` until database, object storage, and AI dependencies are configured. This is intentional and indicates that application process readiness differs from dependency readiness.
-
-### Backend tests
-
-```powershell
-cd backend
-.venv\Scripts\Activate.ps1
-python -m pytest -q
-```
-
-Tests cover startup, root, liveness, readiness, not-found and validation responses, CORS configuration, and Pydantic settings validation.
-
-## Milestone 4: PostgreSQL Integration and Database Models
-
-The backend defines nine SQLAlchemy models, database session dependency injection, Alembic migrations, and a database-aware readiness check. To start the local PostgreSQL service, copy the root `.env.example` to `.env`, change its placeholder database password, and run from the repository root:
-
-```powershell
-docker compose up -d postgres
-```
-
-Configure the same credentials in `backend/.env` (copy `backend/.env.example` and update `DATABASE_URL`), then from `backend` run:
-
-```powershell
-python -m pip install -r requirements.txt
-python -m alembic upgrade head
-python -m pytest -v
-```
-
-The tests use SQLite in memory for reproducible model, relationship, foreign-key isolation, cascade, and connection checks. See [database schema documentation](docs/database-schema.md).
-
-## Milestone 5: Authentication and Security
-
-The backend supports Argon2 password hashing, signed 30-minute JWT bearer tokens, persisted logout revocation, one-time password reset tokens, per-IP authentication rate limits, and user-owned profile reads/updates. Registration creates the user's profile. The frontend stores access tokens in `sessionStorage` (cleared at the end of the browser session), attaches them to API requests, handles expired-token `401` responses, and validates forms using React Hook Form and Zod.
-
-Before starting the backend, copy `backend/.env.example` to `backend/.env` and set `SECRET_KEY` to a new random value. Generate one with:
+Set `SECRET_KEY` to a new random value (the following prints one), and replace the example database password consistently in `POSTGRES_PASSWORD`, `DATABASE_URL`, and `DATABASE_URL_DOCKER`:
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Do not commit the generated secret. Set `DATABASE_URL` to your PostgreSQL connection. In development, when SMTP settings are empty, the forgot-password endpoint displays a clearly labeled one-time reset link in the UI. For email delivery, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and (when needed) `SMTP_USE_TLS`. Password recovery returns `503` outside development if SMTP is not configured.
-
-Run the new migration and checks from `backend`:
+Start PostgreSQL, apply Alembic migrations, and launch the API and frontend:
 
 ```powershell
-python -m alembic upgrade head
-python -m pytest -v
+docker compose up --build
 ```
 
-Run the frontend validation tests and production type-check/build from `frontend`:
+Open the frontend at `http://localhost:5173`, the API at `http://localhost:8000`, and interactive API docs at `http://localhost:8000/docs`. Compose health checks wait for the database and application. PostgreSQL data and locally stored resumes are persisted in named volumes.
+
+Stop without deleting saved data:
+
+```powershell
+docker compose down
+```
+
+`docker compose down -v` deletes the local database and resume volumes.
+
+### Run the backend and frontend separately
+
+Start the PostgreSQL service using the root `.env` above:
+
+```powershell
+docker compose up -d postgres
+```
+
+In another PowerShell terminal, configure and run the backend:
+
+```powershell
+Set-Location backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+# Edit backend\.env with the same PostgreSQL credentials and a generated SECRET_KEY.
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+In a third terminal:
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+The frontend defaults to the API at `http://localhost:8000/api/v1`. Never put backend secrets in a `VITE_*` variable.
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_ENV` | `development`, `test`, or `production`; production never silently uses the AI mock. |
+| `DATABASE_URL` | PostgreSQL URL for a backend process running on the host. |
+| `DATABASE_URL_DOCKER` | Local Compose URL using the internal `postgres` service name. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Local Compose PostgreSQL credentials. |
+| `SECRET_KEY` | Random backend-only signing key used for JWTs. |
+| `CORS_ORIGINS` | Comma-separated exact browser origins allowed by the API. |
+| `SMTP_*` | SMTP connection and sender settings for password-reset email. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Private remote resume storage; never expose the service-role key to the browser. |
+| `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Optional OpenAI-compatible AI provider settings. |
+| `VITE_API_URL`, `VITE_API_PREFIX` | Public API origin and prefix embedded in the frontend build; contain no secrets. |
+
+When AI credentials are absent in development and tests, a clearly labeled deterministic mock supports local workflows. In production, AI requests require a configured provider. If Supabase credentials are both unset, development uses a private local directory; a partial Supabase configuration is an error. Production deployments should configure private Supabase Storage for persistent resume files.
+
+See [`.env.example`](.env.example), [`backend/.env.example`](backend/.env.example), and the [deployment guide](docs/deployment.md) for all settings.
+
+## API overview
+
+All endpoints are under `/api/v1`. Swagger UI is available at `/docs` in development.
+
+| Resource | Routes |
+| --- | --- |
+| Authentication and profile | `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/me`, `/profile` |
+| Applications | `/applications` and `/applications/{id}` |
+| Resumes | `/resumes`, `/resumes/{id}`, `/resumes/{id}/download`, `/resumes/{id}/primary` |
+| AI and reports | `/ai/analyze-resume`, `/ai/analyze-job`, `/ai/generate-interview-questions`, `/ai/reports` |
+| Interview preparation | `/interviews/questions`, `/interviews/sessions` |
+| Dashboard | `/dashboard/statistics`, `/dashboard/activity` |
+| Notifications | `/notifications`, `/notifications/{id}/read`, `/notifications/read-all` |
+
+See the detailed request, response, filtering, and ownership behavior in [API documentation](docs/api-documentation.md).
+
+## Tests and checks
+
+Run backend tests from `backend/`:
+
+```powershell
+python -m pytest -v
+python -m pip_audit -r requirements-dev.txt
+```
+
+Run frontend checks from `frontend/`:
 
 ```powershell
 npm test
+npm run lint
 npm run build
+npm audit --audit-level=moderate
+npm run test:e2e
 ```
 
-Authentication rate limits are process-local and intended for the current single-process deployment; multi-worker deployments should use a shared rate-limit store.
+The browser workflow covers registration, sign-out/sign-in, creating and updating an application, uploading a resume, generating a report, and verifying dashboard data. Playwright downloads Chromium once per machine with `npx playwright install chromium`.
 
-## Repository Structure
+GitHub Actions runs backend tests and Alembic migrations against PostgreSQL, frontend tests, the browser workflow, a frontend dependency audit, and a production build.
 
-```text
-careertrack-ai/
-  frontend/
-    src/
-      components/
-      pages/
-      layouts/
-      hooks/
-      services/
-      context/
-      types/
-      utils/
-    public/
-  backend/
-    app/
-      api/
-      core/
-      models/
-      schemas/
-      services/
-      repositories/
-      db/
-    tests/
-  docs/
-    architecture.md
-    database-schema.md
-    api-documentation.md
-    screenshots/
-  .github/workflows/
-  docker-compose.yml
-  .env.example
-  .gitignore
-  README.md
-```
+## Deployment
 
-The current repository root represents the `careertrack-ai/` directory.
+- **API:** Render Docker service, with database migrations run before server startup.
+- **Frontend:** Vercel static deployment with SPA route rewrites.
+- **Database:** Managed PostgreSQL (for example, Supabase PostgreSQL).
+- **Resume files:** Private Supabase Storage bucket for persistent production storage.
+- **AI:** Server-side OpenAI-compatible provider configuration.
 
-## Local Setup
+Configure production secrets in the hosting providers, set exact CORS origins, and use HTTPS. The authentication rate limiter is process-local; use shared rate-limit storage before scaling to multiple API workers. Follow [docs/deployment.md](docs/deployment.md).
 
-Copy the environment template when implementation begins:
+## Development checklist
+
+- [x] Milestones 1–5: foundation, frontend shell, PostgreSQL models/migrations, authentication, and security
+- [x] Milestone 6: application CRUD, filtering, owner isolation, notifications
+- [x] Milestone 7: private resume upload, parsing, download, and primary selection
+- [x] Milestone 8: structured resume analysis and private report history
+- [x] Milestone 9: interview questions, practice sessions, and job-description analysis
+- [x] Milestone 10: SQL-backed dashboard, charts, activity, and notifications
+- [x] Milestone 11: backend/frontend tests, Playwright workflow, dependency checks
+- [x] Milestone 12: Docker, Compose, CI, Render, Vercel, deployment guide
+- [x] Milestone 13: architecture/API/database docs, portfolio README, final configuration review
+
+## Publish your project
+
+After reviewing the staged changes and setting up your GitHub remote:
 
 ```powershell
-Copy-Item .env.example .env
+git add .
+git commit -m "Complete CareerTrack AI milestones 6 through 13"
+git push origin <your-branch>
 ```
 
-Never commit `.env` or real API credentials.
-
-## Architecture
-
-See [architecture documentation](docs/architecture.md) for system boundaries, technology choices, security design, and milestone guidance.
-
-## Development Milestones
-
-- [x] 1. Project initialization and architecture
-- [x] 2. Frontend design and routing
-- [x] 3. FastAPI backend setup
-- [x] 4. PostgreSQL integration and database models
-- [x] 5. Authentication and security
-- [ ] 6. Job application management
-- [ ] 7. Resume management
-- [ ] 8. AI resume analyzer
-- [ ] 9. Interview preparation and job analyzer
-- [ ] 10. Dashboard and analytics
-- [ ] 11. Automated testing and bug fixing
-- [ ] 12. Docker, CI/CD and deployment
-- [ ] 13. Documentation and portfolio preparation
+Replace the portfolio links at the top after publishing the repository and deploying the application. Do not commit `.env`, resume files, local databases, or generated test artifacts.

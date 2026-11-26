@@ -21,6 +21,8 @@ venv/
 node_modules/
 dist/
 coverage/
+frontend/test-results/
+frontend/playwright-report/
 
 # Docker
 *.log
@@ -28,3 +30,4 @@ coverage/
 # Uploads and local database artifacts
 uploads/
 *.sqlite3
+backend/storage/resumes/

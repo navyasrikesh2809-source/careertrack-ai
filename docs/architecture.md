@@ -1,78 +1,93 @@
 # CareerTrack AI Architecture
 
-## 1. System Overview
+## System boundaries
 
-CareerTrack AI uses a React single-page application, a FastAPI REST API, PostgreSQL, and private object storage. The backend is the security and AI integration boundary: all database access, ownership checks, file validation, and third-party API calls are performed there.
-
-```text
-Browser
-  |
-  | HTTPS / JSON
-  v
-React + TypeScript + Vite
-  |
-  | REST API + access token
-  v
-FastAPI
-  |- Pydantic validation
-  |- Service/repository layers
-  |- Authentication and authorization
-  |- Resume text extraction
-  |- Structured AI provider integration
-  |
-  +--> PostgreSQL
-  |
-  +--> Private object storage
-  |
-  +--> External AI provider
+```mermaid
+flowchart LR
+    Browser[Browser]
+    subgraph Frontend[React single-page application]
+        Pages[Route pages and forms]
+        Client[Typed Axios API client]
+        Token[Session-scoped access token]
+        Pages --> Client
+        Token --> Client
+    end
+    subgraph Backend[FastAPI application]
+        Routes[Versioned API routes]
+        Auth[JWT authentication and ownership dependencies]
+        Schemas[Pydantic validation]
+        Services[Feature services]
+        Repositories[SQLAlchemy repositories]
+        Routes --> Auth
+        Routes --> Schemas
+        Routes --> Services
+        Services --> Repositories
+    end
+    DB[(PostgreSQL)]
+    Files[Private resume storage]
+    Provider[Optional SMTP and AI providers]
+    Browser --> Pages
+    Client -->|HTTPS JSON and multipart| Routes
+    Repositories --> DB
+    Services --> Files
+    Services --> Provider
 ```
 
-## 2. Backend Structure
+The frontend is an API client, not a trusted security boundary. The backend owns authorization, data validation, private-file access, persistence, and provider credentials. Alembic migrations manage schema changes; application startup does not create database tables.
 
-- `app/api/`: versioned HTTP routes and dependency injection.
-- `app/core/`: configuration, security, exceptions, and application settings.
-- `app/models/`: SQLAlchemy database entities.
-- `app/schemas/`: Pydantic request, response, and AI output contracts.
-- `app/services/`: business logic and AI/storage integrations.
-- `app/repositories/`: database query operations.
-- `app/db/`: engine, session, migrations, and seed utilities.
-- `tests/`: unit, integration, security, and API tests.
+## Request and data flow
 
-## 3. Frontend Structure
+1. A user signs in or registers. Passwords are Argon2 hashes; the API issues a short-lived signed JWT.
+2. The browser retains the access token in `sessionStorage` and attaches it to API requests. A `401` clears the token and triggers the authentication-expired flow.
+3. FastAPI validates request data with Pydantic and resolves the authenticated user through a dependency.
+4. Routes invoke feature services; repositories query SQLAlchemy models with owner-scoped filters.
+5. Uploaded resumes are checked for PDF type, size, and signature, parsed, stored privately, and represented by owner-scoped database metadata.
+6. AI provider responses are validated against typed output models before report persistence. Development/test environments can use an explicitly labeled deterministic mock; production requires the configured provider.
+7. Dashboard and activity endpoints aggregate records for the current user in SQL; the frontend renders those responses without inventing account data.
 
-- `components/`: reusable accessible UI controls and feature components.
-- `pages/`: route-level page implementations.
-- `layouts/`: public and authenticated shell layouts.
-- `hooks/`: reusable client-side behavior.
-- `services/`: typed Axios API clients.
-- `context/`: authentication and application-wide state.
-- `types/`: shared TypeScript contracts.
-- `utils/`: focused utility functions.
+## Backend structure
 
-## 4. Data and Security
+- `backend/app/api/`: versioned FastAPI router and route handlers.
+- `backend/app/core/`: configuration, authentication/security utilities, and logging.
+- `backend/app/db/`: engine, session dependency, metadata, and database health check.
+- `backend/app/models/`: SQLAlchemy entities and relationship mappings.
+- `backend/app/repositories/`: reusable SQL queries.
+- `backend/app/schemas/`: request and response contracts.
+- `backend/app/services/`: business rules, resume storage/parsing, and AI provider integration.
+- `backend/alembic/`: versioned database migrations.
+- `backend/tests/`: API, isolation, model, and workflow tests.
 
-PostgreSQL is the source of truth for application records and dashboard analytics. Supabase-compatible private storage holds uploaded resumes; database records contain only storage keys, metadata, and ownership identifiers.
+## Frontend structure
 
-Every private route will:
+- `frontend/src/pages/`: public pages and authenticated feature screens.
+- `frontend/src/components/` and `layouts/`: shared controls and application shells.
+- `frontend/src/context/`: authenticated user and session state.
+- `frontend/src/services/`: Axios client and typed feature API calls.
+- `frontend/src/schemas/`: client-side Zod validation.
+- `frontend/e2e/`: Playwright browser workflow.
 
-1. Require an authenticated principal.
-2. Validate the requested resource belongs to that principal.
-3. Return consistent validation and authorization errors.
-4. Keep secrets in backend environment variables.
+The Vite build embeds only `VITE_API_URL` and `VITE_API_PREFIX`; these are public routing values, not secret storage.
 
-Passwords will be hashed with Argon2. Access tokens and password-reset secrets will expire and will never be committed to source control.
+## Data isolation and security
 
-## 5. AI Integration
+- Every private API route requires a valid access token and obtains its owner ID from the token, never from a client-supplied owner field.
+- Private-resource list, read, update, and delete queries filter by that owner. Non-owned IDs return not found.
+- Foreign keys, cascade rules, and composite owner relationships prevent invalid cross-account links at the database layer.
+- Resume downloads perform ownership checks before reading a private storage object. Public resume URLs are not returned.
+- CORS is restricted to configured browser origins. Security headers are added by the backend and static web server.
+- SMTP, database, Supabase service-role, signing, and LLM credentials stay in server environment variables.
+- Authentication rate limiting is process-local; multi-worker deployments require a shared limiter.
 
-AI calls will be isolated behind backend services and validated with Pydantic schemas. Provider credentials remain server-side. AI output will be saved only after validation and will be presented as assistance rather than a guaranteed hiring outcome.
+## Storage and external services
 
-Development can use a clearly identified mock implementation when credentials are unavailable. The mock must not be described as a live provider integration.
+PostgreSQL is the source of truth for users, profiles, applications, resume metadata, reports, interview practice, and notifications. Resume bytes are stored in a private Supabase bucket when configured. Development can use `backend/storage/resumes/`; that directory is excluded from Git. Production should use durable private storage rather than an ephemeral container filesystem.
 
-## 6. Deployment
+SMTP is optional in local development; password recovery shows a clearly labeled local reset flow when SMTP is unavailable. Live AI is configured through `LLM_API_KEY`, `LLM_MODEL`, and optionally `LLM_BASE_URL`. In production, an absent provider key is an explicit configuration error rather than a silent mock.
 
-- Vite frontend: Vercel.
-- FastAPI backend: Render or another container-compatible host.
-- PostgreSQL: Supabase or managed PostgreSQL.
-- CI: GitHub Actions.
-- Local development: Docker Compose.
-- CORS and API base URLs: environment variables.
+## Runtime and delivery
+
+- `docker-compose.yml` runs PostgreSQL, the API, and an Nginx-served SPA with health checks and persistent local volumes.
+- The backend image applies Alembic migrations before starting Uvicorn.
+- `.github/workflows/tests.yml` verifies migrations against PostgreSQL and runs backend, frontend, browser, audit, and build checks.
+- `render.yaml` describes the backend container service; `frontend/vercel.json` supports SPA routing.
+- See [deployment instructions](deployment.md), [API reference](api-documentation.md), and the [database schema](database-schema.md).

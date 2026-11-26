@@ -128,12 +128,14 @@ All tables have creation/update timestamps. Indexes support unique email lookup,
 
 ## Local PostgreSQL and migrations
 
-From the repository root, copy `.env.example` to `.env`, change the local PostgreSQL password, and use matching values in `DATABASE_URL` and `POSTGRES_PASSWORD`. The checked-in values are placeholders for local development only. Then run:
+From the repository root, copy `.env.example` to `.env`, change the local PostgreSQL password consistently in `POSTGRES_PASSWORD`, `DATABASE_URL`, and `DATABASE_URL_DOCKER`. The checked-in values are placeholders for local development only. Generate a `SECRET_KEY` as shown below because Compose validates all configured services even when only PostgreSQL is started. Then run:
 
 ```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+# Put the generated value in SECRET_KEY in the root .env file.
 docker compose up -d postgres
 Set-Location backend
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 python -m alembic upgrade head
 python -m pytest -v
 ```

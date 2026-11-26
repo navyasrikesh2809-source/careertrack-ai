@@ -21,6 +21,17 @@ def test_cors_origins_accept_csv() -> None:
     ]
 
 
+def test_cors_origins_accept_csv_from_environment(monkeypatch) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173, https://example.com")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.cors_origins == [
+        "http://localhost:5173",
+        "https://example.com",
+    ]
+
+
 def test_cors_origins_reject_invalid_app_environment() -> None:
     try:
         Settings(_env_file=None, app_env="invalid")
