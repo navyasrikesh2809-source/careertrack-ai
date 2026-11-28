@@ -1,8 +1,25 @@
-name: Tests
+name: CI
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 4 * * *"
+
+permissions:
+  contents: read
+
+env:
+  APP_ENV: test
+  SECRET_KEY: ci-only-test-secret-not-for-production
+  LLM_API_KEY: ""
+  SUPABASE_URL: ""
+  SUPABASE_SERVICE_ROLE_KEY: ""
+  SMTP_HOST: ""
+  SMTP_USERNAME: ""
+  SMTP_PASSWORD: ""
+  SMTP_FROM_EMAIL: ""
 
 jobs:
   backend:
